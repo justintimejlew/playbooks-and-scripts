@@ -4,15 +4,36 @@
   become: true
   serial: 1
   tasks:
-    - name: Run dnf to update all servers
-      ansible.builtin.dnf:
-        name: "*"
-        state: latest
-        update_only: true
-        skip_broken: true
-        exclude:
-          - libcurl-*
-        lock_timeout: 300
+    - name: Update packages (with cache-reset fallback)
+      block:
+        - name: Run dnf to update all servers
+          ansible.builtin.dnf5:
+            name: "*"
+            state: latest
+            update_only: true
+            skip_broken: true
+            exclude:
+              - libcurl-*
+            lock_timeout: 300
+
+      rescue:
+        - name: Clean dnf cache
+          ansible.builtin.command: dnf clean all
+          changed_when: true
+
+        - name: Rebuild dnf cache
+          ansible.builtin.command: dnf makecache
+          changed_when: true
+
+        - name: Retry dnf update
+          ansible.builtin.dnf5:
+            name: "*"
+            state: latest
+            update_only: true
+            skip_broken: true
+            exclude:
+              - libcurl-*
+            lock_timeout: 300
 
     - name: Check if reboot is needed
       ansible.builtin.command: dnf needs-restarting -r
