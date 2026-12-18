@@ -7,7 +7,7 @@
     - name: Update packages (with cache-reset fallback)
       block:
         - name: Run dnf to update all servers
-          ansible.builtin.dnf5:
+          ansible.builtin.dnf:
             name: "*"
             state: latest
             update_only: true
@@ -26,7 +26,7 @@
           changed_when: true
 
         - name: Retry dnf update
-          ansible.builtin.dnf5:
+          ansible.builtin.dnf:
             name: "*"
             state: latest
             update_only: true
@@ -40,6 +40,13 @@
       register: reboot_check
       changed_when: reboot_check.rc == 1
       failed_when: reboot_check.rc not in [0, 1]
+
+    - name: Report reboot status
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}:
+          {{ 'Reboot required' if reboot_check.rc == 1 else 'No reboot needed' }}
+          {{ '(skipping auto-reboot — reboot manually)' if reboot_check.rc == 1 and inventory_hostname == 't480' else '' }}
 
     - name: Reboot if needed
       ansible.builtin.reboot:
